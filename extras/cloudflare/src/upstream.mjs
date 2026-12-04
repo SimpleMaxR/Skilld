@@ -3,7 +3,7 @@ import {
   isoNow,
   normalizeFileMap,
   parseSkillFrontmatter,
-} from '../../shared/src/index.mjs';
+} from '../../../shared/src/index.mjs';
 import { HttpError } from './router.mjs';
 
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;

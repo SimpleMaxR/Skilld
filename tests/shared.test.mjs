@@ -9,7 +9,7 @@ import {
   normalizeFileMap,
   parseSkillFrontmatter,
   slugifySkillId,
-} from '../packages/shared/src/index.mjs';
+} from '../shared/src/index.mjs';
 
 test('slugifySkillId and isValidRelativePath handle edge cases safely', () => {
   assert.equal(slugifySkillId('Code Reviewer (v2)!'), 'code-reviewer-v2');

@@ -8,7 +8,7 @@ import {
   normalizeFileMap,
   parseSkillFrontmatter,
   slugifySkillId,
-} from '../../shared/src/index.mjs';
+} from '../../../shared/src/index.mjs';
 import {
   HttpError,
   createRouter,

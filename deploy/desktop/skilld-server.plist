@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.skilld.server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__SKILLD_SERVER_BIN__</string>
+    <string>--data-dir</string>
+    <string>__SKILLD_SERVER_DATA__</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOST</key>
+    <string>127.0.0.1</string>
+    <key>PORT</key>
+    <string>3737</string>
+    <key>DATA_DIR</key>
+    <string>__SKILLD_SERVER_DATA__</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>__SKILLD_SERVER_DATA__/logs/server.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__SKILLD_SERVER_DATA__/logs/server.err.log</string>
+</dict>
+</plist>

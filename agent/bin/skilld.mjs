@@ -12,7 +12,13 @@ import {
   resolveVaultHome,
   saveConfig,
 } from '../src/config.mjs';
-import { generateServiceConfig, runSyncCycle, startDaemon } from '../src/daemon.mjs';
+import {
+  generateServiceConfig,
+  installAgentService,
+  runSyncCycle,
+  startDaemon,
+  uninstallAgentService,
+} from '../src/daemon.mjs';
 import { scanDeviceSkills } from '../src/scanner.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -46,6 +52,8 @@ function parseArgs(argv) {
 function printHelp() {
   console.log(`Skilld Device Agent CLI
 
+Light desktop daemon (no container, no Electron). UI stays in the browser on the server.
+
 Usage:
   skilld init --server <url> --token <token> [--name <device-name>] [--interval <sec>]
   skilld status                      Show configured device & detected agents
@@ -54,7 +62,9 @@ Usage:
   skilld daemon                      Run continuous background sync + file watcher
   skilld backups                     List local pre-overwrite backup snapshots
   skilld restore <backup-id>         Restore a local backup snapshot
-  skilld service [launchd|systemd]   Print macOS launchd or Linux systemd service file
+  skilld service install             Install & start user launchd/systemd unit
+  skilld service uninstall           Stop & remove user service unit
+  skilld service print [launchd|systemd]  Print unit file without installing
 `);
 }
 
@@ -105,16 +115,47 @@ async function main() {
   }
 
   if (command === 'service') {
-    const platformFlag = args[0];
+    const action = args[0] || 'print';
+    const platformFlag = args[1] || (action === 'print' || action === 'launchd' || action === 'systemd' ? action : null);
+    const normalizedAction =
+      action === 'launchd' || action === 'systemd' ? 'print' : action;
     const platform =
-      platformFlag === 'launchd' ? 'darwin' : platformFlag === 'systemd' ? 'linux' : os.platform();
-    const svc = generateServiceConfig({
-      platform,
-      binPath: __filename,
-      vaultHome,
-    });
-    console.log(`# Save to: ${svc.targetPath}\n# Activate: ${svc.installHint}\n`);
-    console.log(svc.content);
+      platformFlag === 'launchd' || action === 'launchd'
+        ? 'darwin'
+        : platformFlag === 'systemd' || action === 'systemd'
+          ? 'linux'
+          : os.platform();
+
+    if (normalizedAction === 'install') {
+      const svc = await installAgentService({
+        platform,
+        binPath: __filename,
+        vaultHome,
+      });
+      console.log(`Installed ${svc.kind} service at ${svc.targetPath}`);
+      return;
+    }
+
+    if (normalizedAction === 'uninstall') {
+      const svc = await uninstallAgentService({ platform, vaultHome });
+      console.log(`Removed ${svc.kind} service at ${svc.targetPath}`);
+      return;
+    }
+
+    if (normalizedAction === 'print') {
+      const svc = generateServiceConfig({
+        platform,
+        binPath: __filename,
+        vaultHome,
+      });
+      console.log(`# Save to: ${svc.targetPath}\n# Activate: ${svc.installHint}\n`);
+      console.log(svc.content);
+      return;
+    }
+
+    console.error(`Unknown service action: ${action}`);
+    printHelp();
+    process.exitCode = 1;
     return;
   }
 

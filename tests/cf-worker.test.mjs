@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import workerEntry from '../packages/server/src/entry-worker.mjs';
+import workerEntry from '../extras/cloudflare/src/entry-worker.mjs';
 
 function createMockD1Database() {
   const db = new DatabaseSync(':memory:');
@@ -47,7 +47,7 @@ function createMockD1Database() {
 }
 
 test('Optional Cloudflare Worker + D1 entrypoint serves health, auth, and embedded web UI', async () => {
-  const schemaSql = await fs.readFile(path.resolve('packages/server/schema.sql'), 'utf8');
+  const schemaSql = await fs.readFile(path.resolve('extras/cloudflare/schema.sql'), 'utf8');
   const d1 = createMockD1Database();
   d1.exec(schemaSql);
 

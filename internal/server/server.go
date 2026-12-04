@@ -287,13 +287,13 @@ func (s *Server) serveEmbeddedAsset(w http.ResponseWriter, r *http.Request) bool
 	var fsPath, contentType string
 	switch path {
 	case "/index.html":
-		fsPath = "packages/web/index.html"
+		fsPath = "web/index.html"
 		contentType = "text/html; charset=utf-8"
 	case "/styles.css":
-		fsPath = "packages/web/styles.css"
+		fsPath = "web/styles.css"
 		contentType = "text/css; charset=utf-8"
 	case "/app.mjs":
-		fsPath = "packages/web/app.mjs"
+		fsPath = "web/app.mjs"
 		contentType = "application/javascript; charset=utf-8"
 	default:
 		return false

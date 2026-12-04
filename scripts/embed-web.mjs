@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-const webDir = path.join(rootDir, 'packages', 'web');
-const outFile = path.join(rootDir, 'packages', 'server', 'src', 'web-assets.generated.mjs');
+const webDir = path.join(rootDir, 'web');
+const outFile = path.join(rootDir, 'extras', 'cloudflare', 'src', 'web-assets.generated.mjs');
 
 const files = {
   '/index.html': 'index.html',

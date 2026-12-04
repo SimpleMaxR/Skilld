@@ -1,5 +1,6 @@
-# Packages the same skilld-server binary used by `make build` and systemd.
-# Web assets and SQL migrations are embedded at build time (see embed.go).
+# Server image only: same skilld-server binary as `make build` / desktop install.
+# Device agents are not included. Desktop installs must not use this image —
+# use deploy/desktop/install.sh instead. Web + migrations are embedded (embed.go).
 
 ARG GO_VERSION=1.27.4
 
@@ -17,7 +18,7 @@ COPY embed.go ./
 COPY cmd ./cmd
 COPY internal ./internal
 COPY migrations ./migrations
-COPY packages/web ./packages/web
+COPY web ./web
 
 # Flags match the Makefile `build` target. CGO is required by mattn/go-sqlite3.
 RUN CGO_ENABLED=1 go build -mod=vendor -trimpath \

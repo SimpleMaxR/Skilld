@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { computeFilesHash } from '../packages/shared/src/index.mjs';
+import { computeFilesHash } from '../shared/src/index.mjs';
 
 const serverUrl = (process.env.SKILLD_URL || 'http://127.0.0.1:3737').replace(/\/+$/, '');
 let token = process.env.SKILLD_TOKEN || '';

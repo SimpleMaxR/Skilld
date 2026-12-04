@@ -7,7 +7,9 @@ BINARY := bin/skilld-server
 BUILD_TAGS := sqlite_omit_load_extension
 LDFLAGS := -s -w
 
-.PHONY: build build-linux-static test test-go test-js bench run clean docker-build docker-up docker-down
+.PHONY: build build-linux-static test test-go test-js bench run clean \
+	docker-build docker-up docker-down \
+	install-desktop uninstall-desktop
 
 build:
 	@mkdir -p bin
@@ -35,6 +37,7 @@ run: build
 clean:
 	rm -rf bin/
 
+# --- Server path: Docker on a host/VPS ---
 docker-build:
 	docker build -t skilld:local .
 
@@ -43,3 +46,10 @@ docker-up:
 
 docker-down:
 	docker compose down
+
+# --- Desktop path: native binary + agent (no containers, no Electron) ---
+install-desktop:
+	./deploy/desktop/install.sh --mode all
+
+uninstall-desktop:
+	./deploy/desktop/uninstall.sh
