@@ -1317,9 +1317,9 @@ function renderCreateAccountModal() {
 
 function renderConnectModal() {
   const origin = window.location.origin;
-  const initCmd = `npx skilld init --server ${origin} --token ${state.token} --name "$(hostname -s)"`;
-  const daemonCmd = `npx skilld daemon`;
-  const repoCmd = `node packages/agent/bin/skilld.mjs init --server ${origin} --token ${state.token}\nnode packages/agent/bin/skilld.mjs daemon`;
+  const initCmd = `skilld init --server ${origin} --token ${state.token} --name "$(hostname -s)"`;
+  const daemonCmd = `skilld service install`;
+  const repoCmd = `./deploy/desktop/install.sh --mode agent\nskilld init --server ${origin} --token ${state.token}\nskilld service install`;
 
   return `
     <div class="modal-backdrop">

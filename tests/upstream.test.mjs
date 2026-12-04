@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { createApp } from '../packages/server/src/app.mjs';
-import { createD1Store } from '../packages/server/src/store/d1-store.mjs';
-import { parseGitHubUrl } from '../packages/server/src/upstream.mjs';
+import { createApp } from '../extras/cloudflare/src/app.mjs';
+import { createD1Store } from '../extras/cloudflare/src/store/d1-store.mjs';
+import { parseGitHubUrl } from '../extras/cloudflare/src/upstream.mjs';
 
 function createMockD1() {
   const db = new DatabaseSync(':memory:');

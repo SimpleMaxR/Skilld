@@ -1,11 +1,16 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { ACTION_STATUS, DEFAULT_ADAPTERS } from '../../shared/src/index.mjs';
 import { applyAction } from './applier.mjs';
 import { createVaultClient } from './client.mjs';
 import { expandHomePath, loadState, resolveVaultHome } from './config.mjs';
 import { scanDeviceSkills } from './scanner.mjs';
+
+const execFileAsync = promisify(execFile);
 
 function buildWireReport({ config, scanResult }) {
   const scannedSkills = scanResult.scannedSkills.map((item) => {
@@ -152,6 +157,15 @@ export function startDaemon({
   return { stop, triggerSync };
 }
 
+function expandUserPath(inputPath) {
+  if (!inputPath) return inputPath;
+  if (inputPath === '~') return os.homedir();
+  if (inputPath.startsWith('~/') || inputPath.startsWith('~\\')) {
+    return path.join(os.homedir(), inputPath.slice(2));
+  }
+  return path.resolve(inputPath);
+}
+
 export function generateServiceConfig({
   platform = os.platform(),
   nodePath = process.execPath,
@@ -161,9 +175,11 @@ export function generateServiceConfig({
   const resolvedBin = path.resolve(binPath);
   if (platform === 'darwin') {
     const logDir = path.join(vaultHome, 'logs');
+    const targetPath = path.join(os.homedir(), 'Library/LaunchAgents/dev.skilld.agent.plist');
     return {
       kind: 'launchd',
-      targetPath: '~/Library/LaunchAgents/dev.skilld.agent.plist',
+      label: 'dev.skilld.agent',
+      targetPath,
       content: `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -192,20 +208,22 @@ export function generateServiceConfig({
 </dict>
 </plist>
 `,
-      installHint:
-        `mkdir -p "${logDir}" ~/Library/LaunchAgents && launchctl load -w ~/Library/LaunchAgents/dev.skilld.agent.plist`,
+      installHint: `mkdir -p "${logDir}" && launchctl bootstrap gui/$(id -u) "${targetPath}"`,
     };
   }
 
+  const targetPath = path.join(os.homedir(), '.config/systemd/user/skilld-agent.service');
   return {
     kind: 'systemd',
-    targetPath: '~/.config/systemd/user/skilld-agent.service',
+    label: 'skilld-agent.service',
+    targetPath,
     content: `[Unit]
-Description=Skilld Agent Sync Daemon
+Description=Skilld Agent Sync Daemon (desktop, no container)
 After=network-online.target
 
 [Service]
 Type=simple
+UMask=0077
 Environment=SKILLD_HOME=${vaultHome}
 ExecStart=${nodePath} ${resolvedBin} daemon
 Restart=always
@@ -215,6 +233,80 @@ RestartSec=5
 WantedBy=default.target
 `,
     installHint:
-      'mkdir -p ~/.config/systemd/user && systemctl --user daemon-reload && systemctl --user enable --now skilld-agent',
+      `mkdir -p "${path.dirname(targetPath)}" && systemctl --user daemon-reload && systemctl --user enable --now skilld-agent.service`,
   };
+}
+
+export async function installAgentService({
+  platform = os.platform(),
+  nodePath = process.execPath,
+  binPath,
+  vaultHome = resolveVaultHome(),
+}) {
+  const svc = generateServiceConfig({ platform, nodePath, binPath, vaultHome });
+  const targetPath = expandUserPath(svc.targetPath);
+  await fsPromises.mkdir(path.dirname(targetPath), { recursive: true });
+  await fsPromises.mkdir(path.join(vaultHome, 'logs'), { recursive: true });
+  await fsPromises.writeFile(targetPath, svc.content, 'utf8');
+
+  if (svc.kind === 'launchd') {
+    const domain = `gui/${process.getuid?.() ?? os.userInfo().uid}`;
+    try {
+      await execFileAsync('launchctl', ['bootout', `${domain}/${svc.label}`]);
+    } catch {
+      // not loaded yet
+    }
+    await execFileAsync('launchctl', ['bootstrap', domain, targetPath]);
+    try {
+      await execFileAsync('launchctl', ['enable', `${domain}/${svc.label}`]);
+    } catch {
+      // older launchctl
+    }
+    try {
+      await execFileAsync('launchctl', ['kickstart', '-k', `${domain}/${svc.label}`]);
+    } catch {
+      await execFileAsync('launchctl', ['load', '-w', targetPath]);
+    }
+  } else {
+    await execFileAsync('systemctl', ['--user', 'daemon-reload']);
+    await execFileAsync('systemctl', ['--user', 'enable', '--now', 'skilld-agent.service']);
+  }
+
+  return { ...svc, targetPath };
+}
+
+export async function uninstallAgentService({
+  platform = os.platform(),
+  vaultHome = resolveVaultHome(),
+}) {
+  const svc = generateServiceConfig({ platform, binPath: process.argv[1], vaultHome });
+  const targetPath = expandUserPath(svc.targetPath);
+
+  if (svc.kind === 'launchd') {
+    const domain = `gui/${process.getuid?.() ?? os.userInfo().uid}`;
+    try {
+      await execFileAsync('launchctl', ['bootout', `${domain}/${svc.label}`]);
+    } catch {
+      // already unloaded
+    }
+  } else {
+    try {
+      await execFileAsync('systemctl', ['--user', 'disable', '--now', 'skilld-agent.service']);
+    } catch {
+      // already disabled
+    }
+    try {
+      await execFileAsync('systemctl', ['--user', 'daemon-reload']);
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    await fsPromises.unlink(targetPath);
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+
+  return { ...svc, targetPath };
 }

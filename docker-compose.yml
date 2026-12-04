@@ -1,5 +1,10 @@
-# Runs the same skilld-server binary as a local or systemd install.
-# Device agents stay on each Mac/Linux machine; they are not part of this container.
+# Server deployment only. Device agents stay on each Mac/Linux desktop and
+# never run inside this Compose stack. For desktop installs use:
+#   ./deploy/desktop/install.sh
+# which runs the same skilld-server binary as a user service (no Docker).
+#
+# HTTP is plaintext. Do not publish 3737 on a public interface until a TLS
+# reverse proxy sits in front. The volume holds skill bodies and the root token.
 
 services:
   skilld:

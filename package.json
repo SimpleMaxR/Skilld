@@ -1,18 +1,19 @@
 {
   "name": "skilld",
   "version": "0.2.0",
-  "description": "Cloud-synced AI Agent Skills manager with native Go + statically linked SQLite high-concurrency backend and multi-device Agent CLI",
+  "description": "AI Agent Skills sync: Go control plane (Docker or native) + light desktop agent daemon",
   "type": "module",
   "private": true,
   "bin": {
-    "skilld": "./packages/agent/bin/skilld.mjs"
+    "skilld": "./agent/bin/skilld.mjs"
   },
   "scripts": {
     "build:server": "make build",
     "build:web": "node scripts/embed-web.mjs",
     "start": "./bin/skilld-server",
-    "agent": "node packages/agent/bin/skilld.mjs",
-    "test": "node scripts/embed-web.mjs && node --test tests/shared.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs",
+    "agent": "node agent/bin/skilld.mjs",
+    "install:desktop": "./deploy/desktop/install.sh --mode all",
+    "test": "node scripts/embed-web.mjs && node --test tests/shared.test.mjs tests/privacy.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs",
     "demo": "node scripts/seed-demo.mjs"
   },
   "engines": {

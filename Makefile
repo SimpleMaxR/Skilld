@@ -7,7 +7,9 @@ BINARY := bin/skilld-server
 BUILD_TAGS := sqlite_omit_load_extension
 LDFLAGS := -s -w
 
-.PHONY: build build-linux-static test test-go test-js bench run clean docker-build docker-up docker-down
+.PHONY: build build-linux-static test test-go test-js bench run clean \
+	docker-build docker-up docker-down \
+	install-desktop uninstall-desktop
 
 build:
 	@mkdir -p bin
@@ -24,7 +26,7 @@ test-go:
 
 test-js:
 	node scripts/embed-web.mjs
-	node --test tests/shared.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs
+	node --test tests/shared.test.mjs tests/privacy.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs
 
 bench:
 	CGO_ENABLED=1 $(GO) test -mod=vendor -bench=. -benchmem ./internal/hotstate/... ./internal/asyncwrite/...
@@ -35,6 +37,7 @@ run: build
 clean:
 	rm -rf bin/
 
+# --- Server path: Docker on a host/VPS ---
 docker-build:
 	docker build -t skilld:local .
 
@@ -43,3 +46,10 @@ docker-up:
 
 docker-down:
 	docker compose down
+
+# --- Desktop path: native binary + agent (no containers, no Electron) ---
+install-desktop:
+	./deploy/desktop/install.sh --mode all
+
+uninstall-desktop:
+	./deploy/desktop/uninstall.sh

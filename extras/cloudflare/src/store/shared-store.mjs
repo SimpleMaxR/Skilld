@@ -4,7 +4,7 @@ import {
   computeInstallationStatus,
   generateId,
   isoNow,
-} from '../../../shared/src/index.mjs';
+} from '../../../../shared/src/index.mjs';
 import { SCHEMA_STATEMENTS } from './schema.mjs';
 
 export function normalizeParams(params) {

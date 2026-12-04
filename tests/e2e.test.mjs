@@ -4,10 +4,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { applyAction, restoreBackup } from '../packages/agent/src/applier.mjs';
-import { listBackups, loadState, saveConfig } from '../packages/agent/src/config.mjs';
-import { runSyncCycle } from '../packages/agent/src/daemon.mjs';
-import { ACTION_TYPE, DEFAULT_ADAPTERS } from '../packages/shared/src/index.mjs';
+import { applyAction, restoreBackup } from '../agent/src/applier.mjs';
+import { listBackups, loadState, saveConfig } from '../agent/src/config.mjs';
+import { runSyncCycle } from '../agent/src/daemon.mjs';
+import { ACTION_TYPE, DEFAULT_ADAPTERS } from '../shared/src/index.mjs';
 
 async function startGoServer({ binPath, dataDir, token }) {
   const child = spawn(

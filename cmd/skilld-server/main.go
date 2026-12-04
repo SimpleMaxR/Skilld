@@ -50,15 +50,18 @@ func run() error {
 	upstreamMinFlag := flag.Int("upstream-interval-min", defaultUpstreamMin, "Background upstream check interval in minutes (0 disables)")
 	flag.Parse()
 
+	// Owner-only files for the SQLite vault, including WAL/SHM created later.
+	db.LockDownProcessUmask()
+
 	absDataDir, err := filepath.Abs(*dataDirFlag)
 	if err != nil {
 		return fmt.Errorf("resolve data-dir: %w", err)
 	}
-	if err := os.MkdirAll(absDataDir, 0o755); err != nil {
+	if err := db.PreparePrivateDir(absDataDir); err != nil {
 		return fmt.Errorf("create data-dir: %w", err)
 	}
 
-	token, err := resolveOrCreateToken(*tokenFlag, absDataDir)
+	token, tokenSource, err := resolveOrCreateToken(*tokenFlag, absDataDir)
 	if err != nil {
 		return fmt.Errorf("resolve token: %w", err)
 	}
@@ -174,7 +177,17 @@ func run() error {
 		asyncwrite.BatchMaxSize,
 		asyncwrite.FlushInterval.Milliseconds(),
 	)
-	fmt.Printf("Auth token: %s\n", token)
+	switch tokenSource {
+	case tokenFromFile:
+		fmt.Printf("Auth token file: %s (mode 0600, not printed)\n", filepath.Join(absDataDir, "token"))
+	case tokenGenerated:
+		fmt.Printf("Auth token created at %s (mode 0600). Read that file to copy it; it is not written to the log.\n", filepath.Join(absDataDir, "token"))
+	default:
+		fmt.Printf("Auth token supplied via SKILLD_TOKEN or --token (not stored on disk, not printed).\n")
+	}
+	if !isLoopbackHost(*hostFlag) {
+		fmt.Printf("Warning: listening on %s without TLS. Skill contents and bearer tokens travel in cleartext. Put a TLS reverse proxy in front before exposing this port.\n", *hostFlag)
+	}
 
 	select {
 	case <-ctx.Done():
@@ -239,25 +252,46 @@ func runUpstreamPoller(ctx context.Context, intervalMin int, st *store.Store, gh
 	}
 }
 
-func resolveOrCreateToken(explicit, dataDir string) (string, error) {
+const (
+	tokenFromFlag  = "flag"
+	tokenFromFile  = "file"
+	tokenGenerated = "generated"
+)
+
+func resolveOrCreateToken(explicit, dataDir string) (string, string, error) {
 	if strings.TrimSpace(explicit) != "" {
-		return strings.TrimSpace(explicit), nil
+		return strings.TrimSpace(explicit), tokenFromFlag, nil
 	}
 	tokenPath := filepath.Join(dataDir, "token")
 	if raw, err := os.ReadFile(tokenPath); err == nil {
 		if trimmed := strings.TrimSpace(string(raw)); trimmed != "" {
-			return trimmed, nil
+			if chmodErr := db.TightenPrivateFile(tokenPath); chmodErr != nil {
+				return "", "", chmodErr
+			}
+			return trimmed, tokenFromFile, nil
 		}
 	}
 	var b [24]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
+		return "", "", err
 	}
 	generated := "sd_" + hex.EncodeToString(b[:])
 	if err := os.WriteFile(tokenPath, []byte(generated+"\n"), 0o600); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return generated, nil
+	if err := db.TightenPrivateFile(tokenPath); err != nil {
+		return "", "", err
+	}
+	return generated, tokenGenerated, nil
+}
+
+func isLoopbackHost(host string) bool {
+	switch strings.TrimSpace(strings.ToLower(host)) {
+	case "127.0.0.1", "::1", "localhost":
+		return true
+	default:
+		return false
+	}
 }
 
 func envOrDefault(key, fallback string) string {
