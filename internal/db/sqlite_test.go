@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -12,6 +13,53 @@ import (
 	"skilld"
 	"skilld/internal/db"
 )
+
+func TestDatabaseFilesAreOwnerOnlyAndSecureDelete(t *testing.T) {
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "data")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatalf("chmod dir: %v", err)
+	}
+	dbPath := filepath.Join(dir, "skilld.db")
+
+	sdb, err := db.Open(ctx, db.Options{
+		Path:        dbPath,
+		ReadConns:   4,
+		MigrationFS: skilld.MigrationFiles,
+	})
+	if err != nil {
+		t.Fatalf("db.Open failed: %v", err)
+	}
+	defer sdb.Close()
+
+	dirInfo, err := os.Stat(dir)
+	if err != nil {
+		t.Fatalf("stat dir: %v", err)
+	}
+	if dirInfo.Mode().Perm() != 0o700 {
+		t.Fatalf("data dir mode = %o, want 0700", dirInfo.Mode().Perm())
+	}
+	for _, path := range []string{dbPath, dbPath + "-wal", dbPath + "-shm"} {
+		info, statErr := os.Stat(path)
+		if statErr != nil {
+			t.Fatalf("stat %s: %v", path, statErr)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("%s mode = %o, want 0600", filepath.Base(path), info.Mode().Perm())
+		}
+	}
+
+	var secureDelete int
+	if err := sdb.WriteDB.QueryRowContext(ctx, "PRAGMA secure_delete;").Scan(&secureDelete); err != nil {
+		t.Fatalf("pragma secure_delete: %v", err)
+	}
+	if secureDelete != 1 {
+		t.Fatalf("secure_delete = %d, want 1", secureDelete)
+	}
+}
 
 func TestSplitDBPragmasReadOnlyAndPoolConstraints(t *testing.T) {
 	ctx := context.Background()

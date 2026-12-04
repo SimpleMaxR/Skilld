@@ -223,6 +223,7 @@ After=network-online.target
 
 [Service]
 Type=simple
+UMask=0077
 Environment=SKILLD_HOME=${vaultHome}
 ExecStart=${nodePath} ${resolvedBin} daemon
 Restart=always

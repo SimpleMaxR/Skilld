@@ -26,7 +26,7 @@ test-go:
 
 test-js:
 	node scripts/embed-web.mjs
-	node --test tests/shared.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs
+	node --test tests/shared.test.mjs tests/privacy.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs
 
 bench:
 	CGO_ENABLED=1 $(GO) test -mod=vendor -bench=. -benchmem ./internal/hotstate/... ./internal/asyncwrite/...

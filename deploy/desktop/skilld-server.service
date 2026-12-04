@@ -6,6 +6,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+UMask=0077
 EnvironmentFile=-%h/.skilld/server/env
 Environment=DATA_DIR=%h/.skilld/server
 ExecStart=%h/.local/bin/skilld-server --data-dir %h/.skilld/server

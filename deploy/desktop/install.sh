@@ -59,6 +59,7 @@ need_cmd() {
 BIN_DIR="${PREFIX}/bin"
 SHARE_DIR="${PREFIX}/share/skilld"
 mkdir -p "${BIN_DIR}" "${SHARE_DIR}" "${SKILLD_HOME}"
+chmod 0700 "${SKILLD_HOME}"
 
 install_server() {
   need_cmd go
@@ -78,6 +79,7 @@ install_server() {
   install -m 0755 "${ROOT_DIR}/bin/skilld-server" "${BIN_DIR}/skilld-server"
 
   mkdir -p "${SERVER_DATA}/logs"
+  chmod 0700 "${SKILLD_HOME}" "${SERVER_DATA}" "${SERVER_DATA}/logs"
   if [[ ! -f "${SERVER_DATA}/env" ]]; then
     sed "s|^HOST=.*|HOST=127.0.0.1|" "${ROOT_DIR}/deploy/desktop/env.example" > "${SERVER_DATA}/env"
     chmod 0600 "${SERVER_DATA}/env"
@@ -113,6 +115,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+UMask=0077
 EnvironmentFile=-${SERVER_DATA}/env
 Environment=DATA_DIR=${SERVER_DATA}
 ExecStart=${BIN_DIR}/skilld-server --data-dir ${SERVER_DATA}

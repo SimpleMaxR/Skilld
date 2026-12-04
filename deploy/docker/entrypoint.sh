@@ -5,8 +5,9 @@ set -eu
 
 data_dir="${DATA_DIR:-/var/lib/skilld}"
 mkdir -p "$data_dir"
-# SQLite creates the database with the process umask. Keep the vault unreadable
-# by other users when the data directory is a host mount.
+# The vault holds skill bodies and the root token. Keep the directory and
+# anything created before the server's own chmod unreachable by other users.
+chmod 0700 "$data_dir"
 umask 077
 
 if [ "$(id -u)" -eq 0 ]; then

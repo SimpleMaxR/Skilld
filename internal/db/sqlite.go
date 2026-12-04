@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -42,6 +41,7 @@ func registerSplitDrivers() {
 				return execConnPragmas(conn, []string{
 					"PRAGMA journal_mode = WAL;",
 					"PRAGMA synchronous = NORMAL;",
+					"PRAGMA secure_delete = ON;",
 					fmt.Sprintf("PRAGMA mmap_size = %d;", MmapSizeBytes),
 					fmt.Sprintf("PRAGMA cache_size = %d;", CacheSizeKiB),
 					fmt.Sprintf("PRAGMA wal_autocheckpoint = %d;", WalAutocheckpoint),
@@ -169,7 +169,7 @@ func Open(ctx context.Context, opts Options) (*SplitDB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve database path: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(absPath), 0o755); err != nil {
+	if err := PreparePrivateDir(filepath.Dir(absPath)); err != nil {
 		return nil, fmt.Errorf("create database parent directory: %w", err)
 	}
 
@@ -208,6 +208,10 @@ func Open(ctx context.Context, opts Options) (*SplitDB, error) {
 		_ = writeDB.Close()
 		return nil, err
 	}
+	if err := TightenDBFiles(absPath); err != nil {
+		_ = writeDB.Close()
+		return nil, err
+	}
 
 	if opts.MigrationFS != nil {
 		if err := s.RunMigrations(ctx, opts.MigrationFS); err != nil {
@@ -234,6 +238,12 @@ func Open(ctx context.Context, opts Options) (*SplitDB, error) {
 	}
 
 	s.ReadDB = readDB
+	// Read connections can create or touch the WAL/SHM sidecars. Tighten again.
+	if err := TightenDBFiles(absPath); err != nil {
+		_ = readDB.Close()
+		_ = writeDB.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -249,6 +259,7 @@ func (s *SplitDB) initWriteDB(ctx context.Context) error {
 	initPragmas := []string{
 		"PRAGMA journal_mode = WAL;",
 		"PRAGMA synchronous = NORMAL;",
+		"PRAGMA secure_delete = ON;",
 		fmt.Sprintf("PRAGMA mmap_size = %d;", MmapSizeBytes),
 		fmt.Sprintf("PRAGMA cache_size = %d;", CacheSizeKiB),
 		fmt.Sprintf("PRAGMA wal_autocheckpoint = %d;", WalAutocheckpoint),

@@ -18,7 +18,8 @@ Restart=on-failure
 RestartSec=5s
 LimitNOFILE=65535
 
-# Hardening
+# Hardening. UMask covers SQLite sidecars created after startup.
+UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

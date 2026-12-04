@@ -13,7 +13,7 @@
     "start": "./bin/skilld-server",
     "agent": "node agent/bin/skilld.mjs",
     "install:desktop": "./deploy/desktop/install.sh --mode all",
-    "test": "node scripts/embed-web.mjs && node --test tests/shared.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs",
+    "test": "node scripts/embed-web.mjs && node --test tests/shared.test.mjs tests/privacy.test.mjs tests/upstream.test.mjs tests/cf-worker.test.mjs tests/e2e.test.mjs",
     "demo": "node scripts/seed-demo.mjs"
   },
   "engines": {

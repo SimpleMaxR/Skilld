@@ -58,7 +58,7 @@ docker compose down          # 停容器，保留数据卷
 make docker-build            # 只构建镜像
 ```
 
-数据在命名卷 `skilld-data` → 容器内 `/var/lib/skilld`。进程以 uid `3737` 运行，库与 token 文件权限 `0600`。
+数据在命名卷 `skilld-data` → 容器内 `/var/lib/skilld`（目录 `0700`，库与 token `0600`）。进程以 uid `3737` 运行。Token 不进日志，用上面的 `docker compose exec` 读取。对外暴露前在前面加 TLS 反代，见下文「数据安全」。
 
 裸机 systemd + Litestream 仍可用，见 `deploy/systemd/` 与 `deploy/litestream/`。
 
@@ -152,6 +152,27 @@ npm run demo          # 注入双机模拟数据
 见 [`extras/cloudflare/README.md`](extras/cloudflare/README.md)。主路径仍是 Go 二进制 + 上面两条部署路径。
 
 ---
+
+## 数据安全
+
+Skill 正文（含你写进 Skill 里的密钥、提示词）会完整进 SQLite，也会进设备上的本地备份。设计按「本机用户之外的人读不到这些文件」来保证，不把整库再加密一层（密钥如果就放在同一个目录里，加密挡不住已经能读该目录的人）。
+
+**进程保证的事**
+
+- 数据目录 `0700`，数据库、`-wal`、`-shm`、根 token 文件 `0600`。不依赖调用方的 umask；已有的过宽文件会在启动时收紧。
+- 根 token 只以 SHA-256 进库。明文只在 `token` 文件或你传入的 `SKILLD_TOKEN` / `--token` 里，启动日志不打印它。
+- 额外签发的 API token 同样只存哈希，明文只在创建响应里出现一次。
+- 写连接打开 `PRAGMA secure_delete = ON`。删除行时主库页会被覆写。WAL 里的旧页要等 checkpoint 之后才消失；`wal_autocheckpoint = 0` 时，checkpoint 由 Litestream 或你自己做。
+- 桌面 Agent 的 `~/.skilld`、`config.json`（含 token）、`state.json`、`backups/*.json`（含 Skill 正文）都是 `0700` / `0600`。淘汰备份时先覆写再删除，这挡的是同目录里留下可读文件，挡不住磁盘磨损均衡。
+- 桌面控制面默认只听 `127.0.0.1`。
+
+**需要你自己守住的边界**
+
+- Docker / 裸机若监听 `0.0.0.0`，HTTP 上的 Skill 正文和 Bearer token 是明文。公网或不可信网络前面要有 TLS 反代。
+- 浏览器把 token 放在 `localStorage`。这是本机浏览器配置，退出登录会清掉。
+- Litestream 同步到 R2/S3 的是整库副本，里面有 Skill 正文和 token 哈希，没有根 token 明文。桶要私有，并打开服务端加密。
+- 磁盘被整盘拷走时，文件权限没有用。需要的话用操作系统的全盘加密。
+- Cloudflare Workers 那条可选路径把数据放在 D1，不在这套本地权限模型里。
 
 ## 运行时要点（服务端）
 

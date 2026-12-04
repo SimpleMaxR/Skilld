@@ -19,6 +19,19 @@ export function expandHomePath(inputPath, homeDir = os.homedir()) {
   return path.resolve(inputPath);
 }
 
+async function ensurePrivateDir(dir) {
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  await fs.chmod(dir, 0o700);
+}
+
+async function writePrivateFile(filePath, contents) {
+  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
+  await fs.writeFile(tmpPath, contents, { mode: 0o600 });
+  await fs.chmod(tmpPath, 0o600);
+  await fs.rename(tmpPath, filePath);
+  await fs.chmod(filePath, 0o600);
+}
+
 export async function loadConfig(vaultHome = resolveVaultHome()) {
   const configPath = path.join(vaultHome, 'config.json');
   const raw = await fs.readFile(configPath, 'utf8');
@@ -31,7 +44,7 @@ export async function loadConfig(vaultHome = resolveVaultHome()) {
 }
 
 export async function saveConfig(config, vaultHome = resolveVaultHome()) {
-  await fs.mkdir(vaultHome, { recursive: true });
+  await ensurePrivateDir(vaultHome);
   const configPath = path.join(vaultHome, 'config.json');
   const data = {
     deviceId: config.deviceId || `dev_${crypto.randomBytes(6).toString('hex')}`,
@@ -41,7 +54,7 @@ export async function saveConfig(config, vaultHome = resolveVaultHome()) {
     pollIntervalSec: Number(config.pollIntervalSec || 10),
     adapters: config.adapters || DEFAULT_ADAPTERS,
   };
-  await fs.writeFile(configPath, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  await writePrivateFile(configPath, `${JSON.stringify(data, null, 2)}\n`);
   return data;
 }
 
@@ -63,11 +76,9 @@ export async function loadState(vaultHome = resolveVaultHome()) {
 }
 
 export async function saveState(state, vaultHome = resolveVaultHome()) {
-  await fs.mkdir(vaultHome, { recursive: true });
+  await ensurePrivateDir(vaultHome);
   const statePath = path.join(vaultHome, 'state.json');
-  const tmpPath = `${statePath}.tmp-${process.pid}-${Date.now()}`;
-  await fs.writeFile(tmpPath, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-  await fs.rename(tmpPath, statePath);
+  await writePrivateFile(statePath, `${JSON.stringify(state, null, 2)}\n`);
 }
 
 export function getLedgerEntry(state, agentId, skillName) {
@@ -104,7 +115,8 @@ export async function createBackupSnapshot({
   maxKeep = 30,
 }) {
   const backupsDir = path.join(vaultHome, 'backups');
-  await fs.mkdir(backupsDir, { recursive: true });
+  await ensurePrivateDir(vaultHome);
+  await ensurePrivateDir(backupsDir);
 
   const stamp = isoNow().replace(/[:.]/g, '-');
   const safeAgent = String(agentId).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -121,18 +133,30 @@ export async function createBackupSnapshot({
     createdAt: isoNow(),
     files,
   };
-  await fs.writeFile(filePath, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+  await writePrivateFile(filePath, `${JSON.stringify(snapshot, null, 2)}\n`);
 
-  // Prune oldest backups beyond maxKeep
+  // Prune oldest backups beyond maxKeep. Overwrite before unlink so a leftover
+  // copy of skill contents is less likely to remain as a readable file.
   const entries = (await fs.readdir(backupsDir)).filter((f) => f.endsWith('.json')).sort();
   if (entries.length > maxKeep) {
     const toDelete = entries.slice(0, entries.length - maxKeep);
     for (const old of toDelete) {
-      await fs.unlink(path.join(backupsDir, old)).catch(() => {});
+      await shredFile(path.join(backupsDir, old));
     }
   }
 
   return { backupId, path: filePath };
+}
+
+async function shredFile(filePath) {
+  try {
+    const stat = await fs.stat(filePath);
+    await fs.writeFile(filePath, Buffer.alloc(stat.size), { mode: 0o600 });
+    await fs.chmod(filePath, 0o600);
+    await fs.unlink(filePath);
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
 }
 
 export async function listBackups(vaultHome = resolveVaultHome()) {
